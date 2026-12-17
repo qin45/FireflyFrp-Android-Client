@@ -1,5 +1,9 @@
 package cn.qinzhikeji.fireflyfrp.ui
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -19,6 +23,21 @@ import androidx.compose.ui.unit.dp
 import cn.qinzhikeji.fireflyfrp.ui.theme.LocalExtraColors
 
 const val LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
+
+/** 打开系统的电池优化列表；厂商未提供时退回应用详情页。 */
+fun openBatteryOptimizationSettings(context: Context) {
+    val intents = listOf(
+        Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")),
+    )
+    for (intent in intents) {
+        try {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        } catch (_: Exception) {
+        }
+    }
+}
 
 @Composable
 fun AppCard(

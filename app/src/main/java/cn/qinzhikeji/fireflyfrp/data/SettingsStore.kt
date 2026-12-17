@@ -28,4 +28,9 @@ class SettingsStore(context: Context) {
     var autoStartTunnelIds: Set<String>
         get() = prefs.getStringSet("autoStartTunnelIds", emptySet())?.toSet() ?: emptySet()
         set(value) = prefs.edit().putStringSet("autoStartTunnelIds", value.toSet()).apply()
+
+    /** 首次登录后的电池管理提示是否已展示过。 */
+    var batteryTipShown: Boolean
+        get() = prefs.getBoolean("batteryTipShown", false)
+        set(value) = prefs.edit().putBoolean("batteryTipShown", value).apply()
 }

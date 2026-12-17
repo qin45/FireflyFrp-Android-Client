@@ -32,6 +32,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicReference
 
 data class TunnelUi(
     val id: String,
@@ -122,6 +123,8 @@ object TunnelEngine {
     private var serviceRunning = false
     @Volatile
     private var initialized = false
+    /** 启动流程内部已消费的退出事件，异步 onFrpcExit 忽略它。 */
+    private var handledExitInfo: FrpcExitInfo? = null
 
     fun init(context: Context) {
         if (initialized) return
@@ -571,56 +574,98 @@ object TunnelEngine {
                 emitEvent(if (activeElsewhere) "该隧道正在其他客户端运行，请确认后再启动。" else "本机没有该隧道的启动配置，请确认后再启动。")
                 return false
             }
-            val config = if (needsRotate || stored.isNullOrEmpty()) rotateAndSaveLocked(tunnelId) else stored!!
-            val previous = local[tunnelId] ?: LocalState()
-            local[tunnelId] = previous.copy(exhausted = false, error = "", starting = true)
-            try {
-                frpc.start(tunnelId, config) { info -> onFrpcExit(info) }
-            } catch (e: Exception) {
-                local[tunnelId] = LocalState(starting = false, error = e.message ?: "启动失败")
-                publishLocked()
-                return false
-            }
-            settings.autoStartTunnelIds = settings.autoStartTunnelIds + tunnelId
-            publishLocked()
-            TunnelService.start(appContext)
-
-            var active = false
-            for (i in 0 until 20) {
-                if (!frpc.isRunning(tunnelId)) break
-                if (local[tunnelId]?.exhausted == true) break
+            var config = if (needsRotate || stored.isNullOrEmpty()) rotateAndSaveLocked(tunnelId) else stored!!
+            var attempt = 0
+            while (true) {
+                val previous = local[tunnelId] ?: LocalState()
+                local[tunnelId] = previous.copy(exhausted = false, error = "", starting = true)
+                val exitRef = AtomicReference<FrpcExitInfo?>(null)
                 try {
-                    val updated = api.getUser()
-                    currentUser = updated
-                    if (updated.tunnels.find { it.id == tunnelId }?.active == true) {
-                        active = true
-                        break
+                    frpc.start(tunnelId, config) { info ->
+                        exitRef.set(info)
+                        onFrpcExit(info)
                     }
-                } catch (e: ApiException) {
-                    if (e.statusCode == 401) { handleSessionExpiredLocked(); break }
-                    if (e.statusCode == 403) { handleAccountDisabledLocked(); break }
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    local[tunnelId] = LocalState(starting = false, error = e.message ?: "启动失败")
+                    publishLocked()
+                    return false
                 }
-                delay(500)
-            }
-            val stateNow = local[tunnelId] ?: LocalState()
-            local[tunnelId] = stateNow.copy(starting = false)
-            if (stateNow.exhausted) {
-                frpc.stop(tunnelId)
+                settings.autoStartTunnelIds = settings.autoStartTunnelIds + tunnelId
                 publishLocked()
-                return false
-            }
-            if (!active) {
+                TunnelService.start(appContext)
+
+                var active = false
+                var sessionLost = false
+                for (i in 0 until 20) {
+                    if (!frpc.isRunning(tunnelId)) break
+                    if (local[tunnelId]?.exhausted == true) break
+                    try {
+                        val updated = api.getUser()
+                        currentUser = updated
+                        if (updated.tunnels.find { it.id == tunnelId }?.active == true) {
+                            active = true
+                            break
+                        }
+                    } catch (e: ApiException) {
+                        if (e.statusCode == 401) { handleSessionExpiredLocked(); sessionLost = true; break }
+                        if (e.statusCode == 403) { handleAccountDisabledLocked(); sessionLost = true; break }
+                    } catch (_: Exception) {
+                    }
+                    delay(500)
+                }
+                val stateNow = local[tunnelId] ?: LocalState()
+                local[tunnelId] = stateNow.copy(starting = false)
+                if (stateNow.exhausted) {
+                    frpc.stop(tunnelId)
+                    publishLocked()
+                    return false
+                }
+                if (active) {
+                    local[tunnelId] = LocalState(exhausted = false, error = "", starting = false)
+                    try { refreshUserLocked() } catch (_: Exception) {}
+                    publishLocked()
+                    return true
+                }
+                // frpc 可能刚退出，等退出回调把日志摘要写入（进程退出线程有约 150ms 延迟）
+                if (!sessionLost && exitRef.get() == null && !frpc.isRunning(tunnelId)) {
+                    for (j in 0 until 8) {
+                        if (exitRef.get() != null) break
+                        delay(100)
+                    }
+                }
+                val exit = exitRef.get()
+                if (!sessionLost && attempt == 0 && exit != null) {
+                    val notice = FrpcConfig.friendlyExitNotice(exit.logTail)
+                    // 返回空串表示令牌无效/隧道不存在：通常是本机保存的启动配置已过期
+                    if (notice != null && notice.isEmpty()) {
+                        handledExitInfo = exit
+                        frpc.stop(tunnelId)
+                        try {
+                            currentUser = api.getUser()
+                        } catch (_: Exception) {
+                        }
+                        val fresh = currentUser?.tunnels?.find { it.id == tunnelId }
+                        if (fresh?.active == true) {
+                            // 当前确实有其他客户端在运行，不能静默接管
+                            local[tunnelId] = LocalState(starting = false, error = "")
+                            settings.autoStartTunnelIds = settings.autoStartTunnelIds - tunnelId
+                            emitEvent("该隧道正在其他客户端运行，请确认后再启动。")
+                            publishLocked()
+                            return false
+                        }
+                        // 无人在线，说明只是本机配置过期：清理旧配置并重新获取令牌后再试一次
+                        secure.deleteTunnelConfig(tunnelId)
+                        config = rotateAndSaveLocked(tunnelId)
+                        attempt++
+                        continue
+                    }
+                }
                 if (frpc.isRunning(tunnelId)) frpc.stop(tunnelId)
                 local[tunnelId] = LocalState(error = if (stateNow.error.isNotEmpty()) stateNow.error else "隧道未上线，请查看 frpc 日志。")
                 settings.autoStartTunnelIds = settings.autoStartTunnelIds - tunnelId
                 publishLocked()
                 return false
             }
-            local[tunnelId] = LocalState(exhausted = false, error = "", starting = false)
-            try { refreshUserLocked() } catch (_: Exception) {}
-            publishLocked()
-            return true
         } catch (e: ApiException) {
             emitEvent(e.message ?: "启动失败")
             publishLocked()
@@ -778,6 +823,10 @@ object TunnelEngine {
     private fun onFrpcExit(info: FrpcExitInfo) {
         scope.launch {
             mutex.withLock {
+                if (info === handledExitInfo) {
+                    handledExitInfo = null
+                    return@withLock
+                }
                 val st = local[info.tunnelId] ?: LocalState()
                 if (st.exhausted) return@withLock
                 val notice = FrpcConfig.friendlyExitNotice(info.logTail)
@@ -856,6 +905,13 @@ object TunnelEngine {
     fun setDynamicIslandEnabled(enabled: Boolean) {
         settings.dynamicIslandEnabled = enabled
         _state.update { it.copy(dynamicIslandEnabled = enabled) }
+    }
+
+    /** 返回 true 表示需要弹出首次登录的电池管理提示（同时记住已展示）。 */
+    fun consumeBatteryTip(): Boolean {
+        if (settings.batteryTipShown) return false
+        settings.batteryTipShown = true
+        return true
     }
 
     private fun emitEvent(message: String) {

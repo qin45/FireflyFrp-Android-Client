@@ -456,7 +456,8 @@ private fun TunnelCard(
             .combinedClickable(onClick = {}, onLongClick = onMore),
         padding = 0.dp,
     ) {
-        Column(modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 14.dp)) {
+        // end/top 与开关视觉边距保持一致（开关 52x32，外框高 48，上 6+8=14，右 14）
+        Column(modifier = Modifier.padding(start = 16.dp, end = 14.dp, top = 6.dp, bottom = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     tunnel.name,
@@ -468,7 +469,7 @@ private fun TunnelCard(
                 IconButton(onClick = onMore) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "更多操作", tint = extra.secondaryText)
                 }
-                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.size(width = 52.dp, height = 48.dp), contentAlignment = Alignment.Center) {
                     if (busy) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                     } else {
@@ -476,7 +477,7 @@ private fun TunnelCard(
                     }
                 }
             }
-            Column(modifier = Modifier.padding(end = 12.dp)) {
+            Column {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),

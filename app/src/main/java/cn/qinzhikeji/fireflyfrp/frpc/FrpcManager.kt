@@ -75,7 +75,9 @@ class FrpcManager(private val context: Context) {
                 -1
             }
             Thread.sleep(150)
-            if (processes[tunnelId] === holder) processes.remove(tunnelId)
+            // 只有当前仍是该进程的记录时才清理并回调，避免旧进程退出影响紧接着启动的新进程
+            val wasCurrent = processes.remove(tunnelId, holder)
+            if (!wasCurrent) return@thread
             configFile.delete()
             val tail = holder.tail()
             holder.logTail = tail

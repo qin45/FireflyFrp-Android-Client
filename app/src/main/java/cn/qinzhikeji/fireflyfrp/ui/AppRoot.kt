@@ -32,6 +32,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -55,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -62,6 +64,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cn.qinzhikeji.fireflyfrp.R
 import cn.qinzhikeji.fireflyfrp.data.CertInfo
 import cn.qinzhikeji.fireflyfrp.data.CertificateTrustStore
 import cn.qinzhikeji.fireflyfrp.engine.AppState
@@ -175,8 +178,12 @@ private fun PasswordInput(
         textStyle = MaterialTheme.typography.bodyLarge,
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         trailingIcon = {
-            TextButton(onClick = { visible = !visible }, enabled = enabled) {
-                Text(if (visible) "隐藏" else "显示", style = MaterialTheme.typography.bodySmall)
+            IconButton(onClick = { visible = !visible }, enabled = enabled) {
+                Icon(
+                    painter = painterResource(if (visible) R.drawable.ic_visibility_off else R.drawable.ic_visibility),
+                    contentDescription = if (visible) "隐藏密码" else "显示密码",
+                    tint = LocalExtraColors.current.secondaryText,
+                )
             }
         },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),
@@ -355,7 +362,34 @@ fun LoginScreen(state: AppState) {
 @Composable
 private fun MainScaffold(state: AppState) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+    var showBatteryTip by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        // 首次登录后提醒一次后台耗电设置
+        if (TunnelEngine.consumeBatteryTip()) showBatteryTip = true
+    }
+    if (showBatteryTip) {
+        AlertDialog(
+            onDismissRequest = { showBatteryTip = false },
+            title = { Text("后台运行设置", style = MaterialTheme.typography.titleMedium) },
+            text = {
+                Text(
+                    "为避免系统清理后台导致隧道断开，建议在电池管理中将 FireflyFrp 设置为“允许后台耗电”。",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showBatteryTip = false
+                    openBatteryOptimizationSettings(context)
+                }) { Text("前往") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBatteryTip = false }) { Text("取消") }
+            },
+        )
+    }
     LaunchedEffect(state.event?.id) {
         val event = state.event
         if (event != null) {
