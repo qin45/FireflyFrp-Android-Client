@@ -30,6 +30,18 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // standard：通用版（serverUrl 留空，登录页可填地址）
+    // personal：个人服务器专用版，使用 app/src/personal/assets 下的预置配置与证书
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("standard") {
+            dimension = "distribution"
+        }
+        create("personal") {
+            dimension = "distribution"
+        }
+    }
+
     signingConfigs {
         create("release") {
             if (hasReleaseKeystore) {

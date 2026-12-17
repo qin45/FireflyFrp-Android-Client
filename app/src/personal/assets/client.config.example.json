@@ -1,0 +1,9 @@
+{
+  "serverUrl": "https://your-server.example.com:5080",
+  "lockServerUrl": true,
+  "pollIntervalSeconds": 3,
+  "requestTimeoutSeconds": 10,
+  "trustedCertificates": [
+    "certs/server.crt"
+  ]
+}

@@ -50,10 +50,16 @@ Requirements:
 - Android SDK with platform 37 and build-tools 36+
 - Gradle dependencies are fetched from Aliyun mirrors first, with official repositories as fallback (`settings.gradle.kts`)
 
+Two product flavors are provided:
+
+- `standard`: generic build; server URL is configured in `app/src/main/assets/client.config.json`
+- `personal`: build preconfigured for a specific server by overriding `app/src/personal/assets/client.config.json` and `app/src/personal/assets/certs/server.crt` (both gitignored so private server details never enter the repository; copy `client.config.example.json` in the same directory and fill in your own values)
+
 ```bash
-./gradlew testDebugUnitTest
-./gradlew assembleDebug      # app/build/outputs/apk/debug/app-debug.apk
-./gradlew assembleRelease    # app/build/outputs/apk/release/app-release.apk (signed)
+./gradlew testStandardDebugUnitTest testPersonalDebugUnitTest
+./gradlew assembleStandardRelease   # app/build/outputs/apk/standard/release/app-standard-release.apk (signed)
+./gradlew assemblePersonalRelease   # app/build/outputs/apk/personal/release/app-personal-release.apk (signed)
+./gradlew assembleDebug             # both flavors, debug-signed
 ```
 
 The native `frpc` binaries (`libfrpc.so`) are bundled per ABI (arm64-v8a and x86_64) and extracted to `nativeLibraryDir` at install time so they can be executed. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for how to rebuild them.
@@ -67,7 +73,7 @@ keyAlias=fireflyfrp
 keyPassword=...
 ```
 
-`assembleRelease` then outputs a signed `app/build/outputs/apk/release/app-release.apk` that can be installed directly. Back up the keystore and its passwords: every future update must be signed with the same key. Without `keystore.properties` the build falls back to an unsigned release APK. Debug builds use the debug key.
+`assembleStandardRelease` / `assemblePersonalRelease` then output signed APKs that can be installed directly. Back up the keystore and its passwords: every future update must be signed with the same key. Without `keystore.properties` the build falls back to an unsigned release APK. Debug builds use the debug key.
 
 ## Permissions
 

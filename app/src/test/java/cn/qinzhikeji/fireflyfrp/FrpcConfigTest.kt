@@ -46,7 +46,7 @@ class FrpcConfigTest {
 
     @Test
     fun networkErrorsAreNotReportedAsServerRejection() {
-        val dns = "login to the server failed: dial tcp: lookup frp.qinzhikeji.cn on [::1]:53: read udp [::1]:37833->[::1]:53: read: connection refused"
+        val dns = "login to the server failed: dial tcp: lookup frp.example.com on [::1]:53: read udp [::1]:37833->[::1]:53: read: connection refused"
         assertEquals("无法解析服务器地址，请检查网络或服务端配置。", FrpcConfig.friendlyExitNotice(dns))
         val refused = "login to the server failed: dial tcp 1.2.3.4:7000: connect: connection refused"
         assertEquals("无法连接服务器，请检查网络或服务端地址。", FrpcConfig.friendlyExitNotice(refused))

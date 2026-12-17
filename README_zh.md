@@ -50,15 +50,21 @@ FireflyFrp（萤火内网穿透）原生 Android 客户端，使用 Kotlin 与 J
 - Android SDK platform 37 与 build-tools 36+
 - Gradle 依赖优先使用阿里云镜像源，官方仓库作为回退（见 `settings.gradle.kts`）
 
+提供两个 product flavor：
+
+- `standard`：通用版，服务端地址配置在 `app/src/main/assets/client.config.json`
+- `personal`：个人服务器专用版，使用 `app/src/personal/assets/` 下本地预置的 `client.config.json` 与 `certs/server.crt` 覆盖通用配置；这两个文件已被 `.gitignore` 忽略，不会进入仓库。可复制同目录下的 `client.config.example.json` 为 `client.config.json` 后填入自己的服务器地址与证书
+
 ```bash
-./gradlew testDebugUnitTest
-./gradlew assembleDebug      # app/build/outputs/apk/debug/app-debug.apk
-./gradlew assembleRelease    # app/build/outputs/apk/release/app-release.apk (signed)
+./gradlew testStandardDebugUnitTest testPersonalDebugUnitTest
+./gradlew assembleStandardRelease   # app/build/outputs/apk/standard/release/app-standard-release.apk（已签名）
+./gradlew assemblePersonalRelease   # app/build/outputs/apk/personal/release/app-personal-release.apk（已签名）
+./gradlew assembleDebug             # 同时构建两个 flavor 的 debug 包
 ```
 
 原生 `frpc`（`libfrpc.so`）按 ABI（arm64-v8a 与 x86_64）打包，安装时解压到 `nativeLibraryDir` 以便执行。重新编译方法见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
-发布签名：仓库根目录存在 `keystore.properties` 时，`assembleRelease` 会自动使用其中的密钥库签名，产物为可直接安装的 `app/build/outputs/apk/release/app-release.apk`：
+发布签名：仓库根目录存在 `keystore.properties` 时，`assembleStandardRelease` / `assemblePersonalRelease` 会自动使用其中的密钥库签名，产物可直接安装：
 
 ```properties
 storeFile=signing/fireflyfrp-release.jks

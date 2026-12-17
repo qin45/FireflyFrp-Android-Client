@@ -15,3 +15,6 @@
 local.properties
 /keystore.properties
 /signing/
+# 个人服务器专用版配置与证书（仅本地保留，不要提交）
+/app/src/personal/assets/client.config.json
+/app/src/personal/assets/certs/
