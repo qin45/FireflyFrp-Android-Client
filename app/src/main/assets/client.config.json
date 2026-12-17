@@ -1,0 +1,7 @@
+{
+  "serverUrl": "",
+  "lockServerUrl": false,
+  "pollIntervalSeconds": 3,
+  "requestTimeoutSeconds": 10,
+  "trustedCertificates": []
+}
