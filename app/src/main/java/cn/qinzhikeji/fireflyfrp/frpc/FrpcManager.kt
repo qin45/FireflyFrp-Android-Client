@@ -50,7 +50,7 @@ class FrpcManager(private val context: Context) {
         val binary = frpcBinary()
         if (!binary.isFile) throw IllegalStateException("找不到 frpc 可执行文件：${binary.absolutePath}")
         val configFile = File(runDir, "$tunnelId.toml")
-        configFile.writeText(FrpcConfig.ensureLoginFailExit(config), Charsets.UTF_8)
+        configFile.writeText(FrpcConfig.prepareForAndroid(config), Charsets.UTF_8)
         val process = try {
             ProcessBuilder(binary.absolutePath, "-c", configFile.absolutePath)
                 .redirectErrorStream(true)

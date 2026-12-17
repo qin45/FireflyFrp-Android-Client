@@ -53,12 +53,21 @@ FireflyFrp（萤火内网穿透）原生 Android 客户端，使用 Kotlin 与 J
 ```bash
 ./gradlew testDebugUnitTest
 ./gradlew assembleDebug      # app/build/outputs/apk/debug/app-debug.apk
-./gradlew assembleRelease    # app/build/outputs/apk/release/app-release-unsigned.apk
+./gradlew assembleRelease    # app/build/outputs/apk/release/app-release.apk (signed)
 ```
 
 原生 `frpc`（`libfrpc.so`）按 ABI（arm64-v8a 与 x86_64）打包，安装时解压到 `nativeLibraryDir` 以便执行。重新编译方法见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
-当前产物为 debug 签名（release 为未签名），正式发布前请使用自己的 keystore 重新签名。
+发布签名：仓库根目录存在 `keystore.properties` 时，`assembleRelease` 会自动使用其中的密钥库签名，产物为可直接安装的 `app/build/outputs/apk/release/app-release.apk`：
+
+```properties
+storeFile=signing/fireflyfrp-release.jks
+storePassword=...
+keyAlias=fireflyfrp
+keyPassword=...
+```
+
+密钥库与 `keystore.properties` 已加入 `.gitignore`，请妥善备份；后续升级必须使用同一签名。缺少 `keystore.properties` 时回退为未签名 release。debug 构建仍使用调试签名。
 
 ## 权限说明
 

@@ -53,12 +53,21 @@ Requirements:
 ```bash
 ./gradlew testDebugUnitTest
 ./gradlew assembleDebug      # app/build/outputs/apk/debug/app-debug.apk
-./gradlew assembleRelease    # app/build/outputs/apk/release/app-release-unsigned.apk
+./gradlew assembleRelease    # app/build/outputs/apk/release/app-release.apk (signed)
 ```
 
 The native `frpc` binaries (`libfrpc.so`) are bundled per ABI (arm64-v8a and x86_64) and extracted to `nativeLibraryDir` at install time so they can be executed. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for how to rebuild them.
 
-APKs produced here use the debug key (or are unsigned for release). Sign release builds with your own keystore before publishing.
+Release builds are signed automatically when the repository root contains `keystore.properties` (kept out of git):
+
+```properties
+storeFile=signing/fireflyfrp-release.jks
+storePassword=...
+keyAlias=fireflyfrp
+keyPassword=...
+```
+
+`assembleRelease` then outputs a signed `app/build/outputs/apk/release/app-release.apk` that can be installed directly. Back up the keystore and its passwords: every future update must be signed with the same key. Without `keystore.properties` the build falls back to an unsigned release APK. Debug builds use the debug key.
 
 ## Permissions
 

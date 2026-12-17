@@ -5,6 +5,12 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -397,32 +404,49 @@ private fun MainScaffold(state: AppState) {
             TunnelEngine.clearEvent(event.id)
         }
     }
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                NavigationBarItem(
-                    selected = tab == 0,
-                    onClick = { tab = 0 },
-                    icon = { Icon(Icons.Filled.List, contentDescription = null) },
-                    label = { Text("隧道", style = MaterialTheme.typography.bodySmall) },
-                )
-                NavigationBarItem(
-                    selected = tab == 1,
-                    onClick = { tab = 1 },
-                    icon = { Icon(Icons.Filled.Person, contentDescription = null) },
-                    label = { Text("我的", style = MaterialTheme.typography.bodySmall) },
-                )
-            }
-        },
-    ) { padding ->
-        Box(modifier = Modifier.padding(padding).fillMaxSize()) {
-            if (tab == 0) {
-                TunnelsTab(state, snackbarHostState)
-            } else {
-                ProfileTab(state, snackbarHostState)
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+        ) { padding ->
+            Box(modifier = Modifier.padding(padding).fillMaxSize()) {
+                AnimatedContent(
+                    targetState = tab,
+                    transitionSpec = {
+                        val forward = targetState > initialState
+                        (fadeIn(tween(durationMillis = 200)) +
+                            slideInHorizontally(tween(durationMillis = 260)) { width ->
+                                if (forward) width / 12 else -width / 12
+                            }) togetherWith fadeOut(tween(durationMillis = 140))
+                    },
+                    label = "tabContent",
+                ) { target ->
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        if (target == 0) {
+                            TunnelsTab(state, snackbarHostState)
+                        } else {
+                            ProfileTab(state, snackbarHostState)
+                        }
+                    }
+                }
             }
         }
+        // 悬浮液态玻璃标签栏：位于内容之上，内容可从其下方滚过
+        FloatingGlassTabBar(
+            selectedIndex = tab,
+            onSelect = { index -> if (index != tab) tab = index },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(top = 10.dp, bottom = 10.dp)
+                .fillMaxWidth(),
+        )
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(start = 16.dp, end = 16.dp, bottom = 88.dp),
+        )
     }
 }

@@ -5,9 +5,12 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -15,7 +18,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -39,19 +45,47 @@ fun openBatteryOptimizationSettings(context: Context) {
     }
 }
 
+/** 当前主题是否为深色（以主题实际背景亮度判断，兼容手动切换主题）。 */
+@Composable
+fun isDarkTheme(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
 @Composable
 fun AppCard(
     modifier: Modifier = Modifier,
     padding: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(0.5.dp, LocalExtraColors.current.border),
-    ) {
-        Column(modifier = Modifier.padding(padding), content = content)
+    val shape = RoundedCornerShape(16.dp)
+    val dark = isDarkTheme()
+    // 阴影取背景色同色相降明度，不使用纯黑；直往下投、模糊大于偏移、不向外扩散。
+    val shadowColor = if (dark) Color(0xFF040506) else Color(0xFF3A3F47)
+    val nearAlpha = if (dark) 0.18f else 0.12f
+    val farAlpha = if (dark) 0.10f else 0.07f
+    Box(modifier = modifier) {
+        // 远层：柔和
+        Box(
+            Modifier
+                .matchParentSize()
+                .offset(y = 5.dp)
+                .blur(14.dp, BlurredEdgeTreatment.Unbounded)
+                .background(shadowColor.copy(alpha = farAlpha), shape)
+        )
+        // 近层：清晰
+        Box(
+            Modifier
+                .matchParentSize()
+                .offset(y = 2.dp)
+                .blur(5.dp, BlurredEdgeTreatment.Unbounded)
+                .background(shadowColor.copy(alpha = nearAlpha), shape)
+        )
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = shape,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(0.5.dp, LocalExtraColors.current.border),
+        ) {
+            Column(modifier = Modifier.padding(padding), content = content)
+        }
     }
 }
 
